@@ -769,6 +769,76 @@ function aboutCards(): Cleanup {
 }
 
 /**
+ * Home + Playground: hold the page hidden until its above-the-fold media has
+ * decoded, then fade the whole page in smoothly — so cards appear already at
+ * their final size instead of popping/resizing in one-by-one. The wrapper is
+ * server-rendered at opacity 0 (`.page-reveal`, see PageShell + main.css); this
+ * waits for the images currently in (or just past) the viewport to finish, then
+ * adds `.is-revealed` to fade it in. A short timeout guarantees the page always
+ * reveals even if a heavy GIF stalls, and reduced-motion reveals instantly.
+ */
+function contentReveal(): Cleanup {
+  const wrapper = document.querySelector<HTMLElement>(".page-reveal");
+  if (!wrapper) return;
+
+  const reveal = () => wrapper.classList.add("is-revealed");
+
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    reveal();
+    return;
+  }
+
+  // Only block on media that's actually on screen at load — below-the-fold cards
+  // stay lazy and fade in later via mediaSkeletons as they're scrolled to.
+  const vh = window.innerHeight;
+  const inView = (el: Element) => {
+    const r = el.getBoundingClientRect();
+    return r.top < vh * 1.2 && r.bottom > -vh * 0.2;
+  };
+  const pending = Array.from(
+    wrapper.querySelectorAll<HTMLImageElement>("img.card-image.play, img.card-image1"),
+  ).filter((img) => inView(img) && !(img.complete && img.naturalWidth > 0));
+
+  let done = false;
+  const finish = () => {
+    if (done) return;
+    done = true;
+    // Defer a frame so any synchronous box changes from image-load handlers
+    // (mediaSkeletons dropping its reserved aspect-ratio once the pixels arrive)
+    // settle first — the page then fades in at the media's natural size with no
+    // last-moment resize.
+    requestAnimationFrame(() => requestAnimationFrame(reveal));
+  };
+
+  if (!pending.length) {
+    finish();
+    return;
+  }
+
+  let remaining = pending.length;
+  const onOne = () => {
+    remaining -= 1;
+    if (remaining <= 0) finish();
+  };
+  const detachers: Array<() => void> = [];
+  for (const img of pending) {
+    img.addEventListener("load", onOne, { once: true });
+    img.addEventListener("error", onOne, { once: true });
+    detachers.push(() => {
+      img.removeEventListener("load", onOne);
+      img.removeEventListener("error", onOne);
+    });
+  }
+  // Never hold the page longer than this, even if media never resolves.
+  const timer = window.setTimeout(finish, 2500);
+
+  return () => {
+    window.clearTimeout(timer);
+    detachers.forEach((d) => d());
+  };
+}
+
+/**
  * Home + Playground: shimmering skeleton placeholders for media that is still
  * downloading. Each target <img> that hasn't finished loading gets
  * `.is-media-loading` (an animated shimmer that also reserves box space, see
@@ -932,6 +1002,7 @@ const REGISTRY: Record<string, () => Cleanup> = {
   homeStack,
   homeCardFlip,
   homeCaptions,
+  contentReveal,
   mediaSkeletons,
   sparkles,
   aboutCards,

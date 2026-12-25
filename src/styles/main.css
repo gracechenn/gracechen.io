@@ -10682,11 +10682,13 @@ html.home-scroll .card-div._3.folder-copy .glass.back {
   100% { background-position: -150% 0; }
 }
 .is-media-loading {
-  background-color: #ececf1;
-  background-image: linear-gradient(100deg, #ececf1 30%, #f8f8fb 50%, #ececf1 70%);
+  /* Barely-there shimmer: the two stops are only a hair apart so the sweep reads
+     as a soft breath of light rather than an attention-grabbing band. */
+  background-color: #f2f2f5;
+  background-image: linear-gradient(100deg, #f2f2f5 42%, #f7f7fa 50%, #f2f2f5 58%);
   background-size: 200% 100%;
   background-repeat: no-repeat;
-  animation: media-shimmer 1.4s ease-in-out infinite;
+  animation: media-shimmer 2.4s ease-in-out infinite;
 }
 /* Reserve a visible box before the image reports its intrinsic size (otherwise
    a height-less <img> collapses to nothing and there's no box to shimmer). The
@@ -10702,4 +10704,22 @@ img.card-image1.is-media-loading      { aspect-ratio: 3 / 2; }
 @media (prefers-reduced-motion: reduce) {
   .is-media-loading { animation: none; }
   .is-media-loaded  { animation: none; }
+}
+
+/* ==========================================================================
+   Page reveal — hold the home/playground page hidden until its above-the-fold
+   media has decoded, then fade the whole page in as one smooth piece (instead
+   of cards popping/resizing in individually). Driven by `contentReveal()` in
+   src/components/PageBehaviors.tsx. The wrapper is server-rendered already at
+   opacity 0 (class added in PageShell), so there's no flash-of-content; a
+   <noscript> override keeps it visible with JS off, and contentReveal always
+   reveals within a short timeout even if some media stalls.
+   ========================================================================== */
+.page-reveal { opacity: 0; }
+.page-reveal.is-revealed {
+  opacity: 1;
+  transition: opacity 0.6s ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .page-reveal.is-revealed { transition: none; }
 }
