@@ -36,7 +36,15 @@ const nextConfig: NextConfig = {
   // asset/cross-links (`css/…`, `js/…`, `images/…`, `<slug>.html`) resolve under
   // `/archive/` natively from `public/`.
   async rewrites() {
-    return [{ source: "/archive/:slug", destination: "/archive/:slug.html" }];
+    return [
+      { source: "/archive/:slug", destination: "/archive/:slug.html" },
+      // Standalone, fully self-contained graphic-design portfolio export served
+      // at a clean vanity URL (the static file lives at the extensionless path).
+      {
+        source: "/graphic-design-portfolio",
+        destination: "/graphic-design-portfolio.html",
+      },
+    ];
   },
   // Preserve old archive URLs after the `[title]-[year]` slug rename. Redirects
   // run before rewrites, so `/archive/<old>` → `/archive/<new>` → `<new>.html`.
